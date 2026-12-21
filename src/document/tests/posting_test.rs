@@ -1,7 +1,7 @@
 //! Tests for posting legs and turning them into entries
 
 use crate::document::posting::*;
-use crate::types::EntryType;
+use crate::types::{Entry, EntryType};
 use bigdecimal::BigDecimal;
 
 fn legs() -> Vec<(PostingLeg, BigDecimal)> {
@@ -69,5 +69,35 @@ fn test_no_legs_is_nothing_to_post() {
     assert_eq!(
         legs_to_entries(Vec::new(), account_for, PostingLeg::side),
         Err(PostingError::NothingToPost)
+    );
+}
+
+#[test]
+fn test_a_leg_that_is_not_a_tax_is_named_when_it_has_no_account() {
+    let legs = vec![(PostingLeg::Revenue, BigDecimal::from(1))];
+    assert_eq!(
+        legs_to_entries(legs, |_| None::<&str>, PostingLeg::side),
+        Err(PostingError::NoAccount {
+            leg: "Sales".to_string()
+        })
+    );
+}
+
+#[test]
+fn test_entries_merge_only_on_the_same_account_and_side() {
+    let memo = |text: &str| Some(text.to_string());
+    let merged = merge_entries(vec![
+        Entry::debit("a", BigDecimal::from(1), memo("first")),
+        Entry::credit("a", BigDecimal::from(2), None),
+        Entry::debit("b", BigDecimal::from(3), None),
+        Entry::debit("a", BigDecimal::from(4), memo("second")),
+    ]);
+    assert_eq!(
+        merged,
+        vec![
+            Entry::debit("a", BigDecimal::from(5), memo("first")),
+            Entry::credit("a", BigDecimal::from(2), None),
+            Entry::debit("b", BigDecimal::from(3), None),
+        ]
     );
 }

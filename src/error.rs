@@ -34,7 +34,7 @@ pub enum Error {
     #[cfg(feature = "india")]
     #[error(transparent)]
     Invoice(#[from] InvoiceError),
-    /// An invoice or credit note could not be built, priced or posted
+    /// A trade document could not be built, priced or posted
     #[error(transparent)]
     Document(#[from] DocumentError),
     /// A line item is invalid

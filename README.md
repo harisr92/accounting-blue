@@ -113,6 +113,31 @@ let note = CreditNote::new(&invoice, "CN-001", NaiveDate::from_ymd_opt(2025, 3, 
 
 The Indian GST invoice (`india` feature) is built on the same core, with GST as its tax regime.
 
+### Purchases
+
+Orders, goods receipts, suppliers' bills and debit notes need no feature either. A bill can be matched to its order and to what arrived before it is posted.
+
+```rust,ignore
+use accounting_core::{match_bill, Bill, DebitNote, GoodsReceipt, MatchTolerance, PurchaseAccounts,
+    PurchaseLine, PurchaseOrder, ReceiptLine};
+
+let order = PurchaseOrder::new("PO-001", ordered_on, "Chairs Ltd", vec![chairs(10)?], FlatRate::new("VAT"))?;
+let receipts = [GoodsReceipt::new(&order, "GR-001", received_on, vec![ReceiptLine::new(0, 6.into())?])?];
+
+let line = PurchaseLine::from(chairs(6)?).for_order_line(0).with_account("furniture");
+let bill = Bill::new("S-105", billed_on, "Chairs Ltd", vec![line], FlatRate::new("VAT"))?.for_order("PO-001");
+
+// Pass `None` instead of the receipts to match services against the order alone
+let report = match_bill(&order, Some(&receipts), &earlier_bills, &bill, &MatchTolerance::default())?;
+if report.is_compliant() {
+    // Dr each line's account, Dr input tax, Cr payable
+    let entries = bill.to_entries(&PurchaseAccounts::new("2000", "6500").with_input_tax("VAT", "1400"))?;
+}
+let note = DebitNote::new(&bill, "DN-001", returned_on, vec![chairs(1)?.into()])?; // posts the reverse
+```
+
+**Moving from expenses to bills.** `patterns::create_expense_payment` and `create_bill_payment_with_tax` still suit small expenses paid at once. When you owe a supplier, record a `Bill`: put the expense account on its lines (or as the default in `PurchaseAccounts`), use the vendor's name as `supplier`, and pay it later with `patterns::create_supplier_payment`. Existing transactions need no change.
+
 ### GST Calculations
 
 Needs the `india` feature.
@@ -267,6 +292,9 @@ cargo run --example gst_invoice_pdf --features pdf
 
 # Aggregate a month of invoices into GSTR-1 and print the portal JSON
 cargo run --example gstr1_export --features india
+
+# A VAT purchase from order to payment
+cargo run --example purchase
 
 # A VAT invoice and a credit note, posted to the ledger
 cargo run --example invoice

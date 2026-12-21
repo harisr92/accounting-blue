@@ -78,7 +78,7 @@ impl From<document::PostingError> for PostingError {
     fn from(error: document::PostingError) -> Self {
         match error {
             document::PostingError::NothingToPost => Self::NothingToPost,
-            other @ document::PostingError::NoTaxAccount { .. } => Self::Posting(other),
+            other => Self::Posting(other),
         }
     }
 }

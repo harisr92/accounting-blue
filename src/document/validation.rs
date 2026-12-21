@@ -1,4 +1,4 @@
-//! Checks every invoice or credit note must pass, whatever its tax regime
+//! Checks every trade document must pass, whatever its tax regime
 //!
 //! A document's fields are public and can be edited after it is built, and one rule depends on
 //! the date it is checked on. [`validate_document`] runs every rule and returns a
@@ -10,6 +10,7 @@
 //! so a regime with rules of its own, such as Indian GST, can run them alongside its own.
 
 use crate::document::discount::DiscountError;
+use crate::document::error::DocumentError;
 use crate::document::line::{check_line, DocumentLine, LineError};
 use crate::document::pricing::Document;
 use crate::money::round_money;
@@ -31,7 +32,7 @@ pub trait Issue {
     fn severity(&self) -> Severity;
 }
 
-/// A rule an invoice or credit note breaks
+/// A rule a trade document breaks
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ValidationIssue {
     /// The document has no lines
@@ -233,4 +234,17 @@ fn per_line<D: Document + ?Sized>(
         .enumerate()
         .filter_map(|(line, item)| check(line, item))
         .collect()
+}
+
+/// `number` trimmed, if it is not blank and `lines` is not empty: what every document needs to be
+/// built at all
+pub(crate) fn check_document<L>(number: String, lines: &[L]) -> Result<String, DocumentError> {
+    let number = number.trim().to_string();
+    if number.is_empty() {
+        Err(DocumentError::EmptyNumber)
+    } else if lines.is_empty() {
+        Err(DocumentError::NoLines)
+    } else {
+        Ok(number)
+    }
 }

@@ -2,14 +2,27 @@
 //!
 //! A document posts as one journal entry whose legs balance by construction: a breakdown's total
 //! is its taxable value plus its tax. Each side of trade names its legs and accounts: see
-//! [`sales::posting`](crate::sales::posting). [`legs_to_entries`] maps any legs onto accounts.
+//! [`sales::posting`](crate::sales::posting) and [`purchases::posting`](crate::purchases::posting).
+//! [`legs_to_entries`] maps any [`Leg`]s onto accounts.
 
 use crate::types::{Entry, EntryType};
 use bigdecimal::BigDecimal;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-/// One leg of a document's journal entry
+/// One leg of a document's journal entry, whichever side of trade the document is on
+///
+/// Its `Display` is the memo of the entry it becomes.
+pub trait Leg: fmt::Display {
+    /// Side of the main document's journal entry this leg posts to; a note correcting the
+    /// document posts the opposite
+    fn side(&self) -> EntryType;
+
+    /// Code of the tax this leg is for; `None` for any other leg
+    fn tax_code(&self) -> Option<&str>;
+}
+
+/// One leg of a sales document's journal entry
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PostingLeg {
     /// Debit: the total the customer owes
@@ -32,6 +45,19 @@ impl PostingLeg {
         match self {
             Self::Receivable => EntryType::Debit,
             Self::Revenue | Self::OutputTax(_) => EntryType::Credit,
+        }
+    }
+}
+
+impl Leg for PostingLeg {
+    fn side(&self) -> EntryType {
+        PostingLeg::side(self)
+    }
+
+    fn tax_code(&self) -> Option<&str> {
+        match self {
+            Self::OutputTax(code) => Some(code),
+            Self::Receivable | Self::Revenue => None,
         }
     }
 }
@@ -60,6 +86,12 @@ pub enum PostingError {
         /// The tax code with no account
         code: String,
     },
+    /// No account is named for a leg that is not a tax
+    #[error("no account is named for {leg}")]
+    NoAccount {
+        /// The leg's memo
+        leg: String,
+    },
 }
 
 /// One entry per leg, on the account `account_for` names and the side `side` gives it, with the
@@ -67,24 +99,19 @@ pub enum PostingError {
 ///
 /// # Errors
 ///
-/// [`PostingError::NothingToPost`] if there are no legs, or [`PostingError::NoTaxAccount`] for a
-/// tax leg `account_for` names no account for.
-pub fn legs_to_entries<'a>(
-    legs: Vec<(PostingLeg, BigDecimal)>,
-    account_for: impl Fn(&PostingLeg) -> Option<&'a str>,
-    side: impl Fn(&PostingLeg) -> EntryType,
+/// [`PostingError::NothingToPost`] if there are no legs, or, for a leg `account_for` names no
+/// account for, [`PostingError::NoTaxAccount`] if it is a tax and [`PostingError::NoAccount`] if not.
+pub fn legs_to_entries<L: Leg, A: Into<String>>(
+    legs: Vec<(L, BigDecimal)>,
+    account_for: impl Fn(&L) -> Option<A>,
+    side: impl Fn(&L) -> EntryType,
 ) -> Result<Vec<Entry>, PostingError> {
     if legs.is_empty() {
         return Err(PostingError::NothingToPost);
     }
     legs.into_iter()
         .map(|(leg, amount)| {
-            let account = account_for(&leg).ok_or_else(|| PostingError::NoTaxAccount {
-                code: match &leg {
-                    PostingLeg::OutputTax(code) => code.clone(),
-                    PostingLeg::Receivable | PostingLeg::Revenue => String::new(),
-                },
-            })?;
+            let account = account_for(&leg).ok_or_else(|| missing_account(&leg))?;
             Ok(Entry::new(
                 account,
                 side(&leg),
@@ -93,4 +120,37 @@ pub fn legs_to_entries<'a>(
             ))
         })
         .collect()
+}
+
+/// The error for a leg that has no account
+fn missing_account(leg: &impl Leg) -> PostingError {
+    match leg.tax_code() {
+        Some(code) => PostingError::NoTaxAccount {
+            code: code.to_string(),
+        },
+        None => PostingError::NoAccount {
+            leg: leg.to_string(),
+        },
+    }
+}
+
+/// `entries` with those on the same account and side added together, in the order each first
+/// appears, keeping the first memo
+///
+/// [`validate_unique_entries`](crate::utils::validation::validate_unique_entries) refuses a
+/// transaction that posts to one account twice on the same side.
+#[must_use]
+pub fn merge_entries(entries: Vec<Entry>) -> Vec<Entry> {
+    entries
+        .into_iter()
+        .fold(Vec::new(), |mut merged: Vec<Entry>, entry| {
+            match merged
+                .iter_mut()
+                .find(|e| e.account_id == entry.account_id && e.entry_type == entry.entry_type)
+            {
+                Some(existing) => existing.amount += entry.amount,
+                None => merged.push(entry),
+            }
+            merged
+        })
 }

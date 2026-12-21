@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Breaking
+- Changes made for the new purchase side:
+  - `document::legs_to_entries` is generic over the new `Leg` trait, and its `account_for` may return any `Option<impl Into<String>>`. Calls with `PostingLeg` compile unchanged unless they name its type parameters.
+  - `document::PostingError` has the new variant `NoAccount`, and `DocumentError` the new variants `DebitExceedsBill`, `StatedTotalMismatch`, `DueBeforeDate`, `UnknownOrderLine` and `InvalidReceiptQuantity`, so exhaustive matches need new arms.
+  - `DocumentError::NoteBeforeOriginal` now reads "note dated … is before the document it corrects, dated …", since debit notes raise it too.
 - GST documents know their seller's registration, so composition and unregistered sellers can issue bills of supply (Rule 49):
   - `GstInvoice::seller_gstin: Gstin` and `GstCreditNote::seller_gstin` are now `seller: SellerRegistration` (`Regular(Gstin)`, `Composition { gstin, rate }` or `Unregistered { state }`). `GstInvoice::new` takes `impl Into<SellerRegistration>`, so passing a `Gstin` still builds a regular taxpayer's invoice. JSON saved with `seller_gstin` still deserialises.
   - `GstDocument` requires `seller()` instead of `seller_gstin()`. `seller_gstin()` is now a provided method returning `Option<&Gstin>`, beside the new `seller_state()`, `is_bill_of_supply()` and `composition_tax()`. `is_inter_state()` compares the seller's state, so it works without a GSTIN.
@@ -37,6 +41,13 @@
   - `gst::tax::round_to_paise`, `percent_of` and `PAISE_SCALE` are re-exports of the new `money` module.
 
 ### Added
+- Purchases, compiled without any feature (`purchases`):
+  - `PurchaseOrder<R, L>` and `GoodsReceipt`, which post nothing, and `Bill<R>` from a supplier, whose `PurchaseLine`s each name their own cost account and order line, and say whether their tax is recoverable. `Bill::to_entries(&PurchaseAccounts)` posts Cr payable, Dr each cost and Dr input tax per tax code, one entry per account and side. A bill may carry the supplier's rounded total (`with_stated_total`, at most `MAX_ROUND_OFF` away), with the difference posted to a round-off account.
+  - `DebitNote<R>` against a bill (not dated before it, not worth more than it, recording an `OriginalBill`), which posts the reverse.
+  - `match_bill` compares a bill with its order, the goods accepted and the earlier bills, within a `MatchTolerance`, and reports every `MatchIssue`; pass `None` for the receipts to match services against the order alone. `order_progress` gives the quantity accepted and billed per order line, and `same_bill` finds a bill entered twice.
+  - `purchase_legs` and `purchase_entries` post any `PurchasePosting`, including tax the buyer owes itself under a reverse charge.
+- `patterns::create_supplier_payment` (Dr payable, Cr bank), and `document::{Leg, merge_entries}`.
+- `purchase` example.
 - Bills of supply from sellers who may not charge GST (`india` feature):
   - `SellerRegistration`, with `gstin()`, `state()`, `charges_tax()`, `composition_rate()` and `declaration()` (`COMPOSITION_DECLARATION`, Rule 5(1)(g), or `UNREGISTERED_DECLARATION`), and `CompositionRate` (`TraderOrManufacturer` 1%, `Restaurant` 5%, `Services` 6%; `TryFrom<&BigDecimal>` refuses other rates with `InvoiceError::InvalidCompositionRate`). Both are re-exported from `gst::invoice`, and `SellerRegistration` from the crate root too.
   - `GstInvoice::is_bill_of_supply` and `GstInvoice::composition_tax`: a composition seller's tax on its turnover, its rate of the taxable value after discounts, rounded to paise. `to_entries` posts it as Dr `composition_tax_expense` / Cr `composition_tax_payable` (memo `COMPOSITION_TAX_MEMO`); a credit note reverses it pro rata. An unregistered seller's bill posts only the receivable and revenue.
