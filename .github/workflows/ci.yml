@@ -74,6 +74,7 @@ jobs:
           cargo run --example basic_ledger
           cargo run --features india --example gst_calculations
           cargo run --features india --example gst_invoice
+          cargo run --features india --example gst_purchase
           cargo run --features india --example gstr1_export
           cargo run --example invoice
           cargo run --example purchase

@@ -15,9 +15,10 @@ Rust library for double-entry bookkeeping, financial reports and bank/gateway re
 | `src/document/` | What every trade document shares: lines, the `Document` trait and pricing engine, discounts, tax regimes (`NoTax`, `FlatRate`), posting legs and shared validation |
 | `src/sales/` | Sales documents: `Invoice`, `CreditNote`, and posting them through `SalesAccounts` (receivable, revenue, output tax) |
 | `src/purchases/` | Purchase documents: `PurchaseOrder`, `GoodsReceipt`, `Bill`, `DebitNote`; matching a bill to its order and receipts; posting bills and debit notes through `PurchaseAccounts` (payable, cost, input tax) |
-| `src/gst/` | Indian GST, behind the `india` feature: `tax`, `invoice` and `returns` below |
+| `src/gst/` | Indian GST, behind the `india` feature: `tax`, `invoice`, `purchases` and `returns` below |
 | `src/gst/tax/gst.rs` | GST rates and calculations, and `GstRegime`, the GST `TaxRegime` |
 | `src/gst/invoice/` | GSTIN, GST invoices and credit notes built on `document` and `sales`, HSN/SAC master data, the pure print model, and the PDF renderer behind the `pdf` feature (implies `india`) |
+| `src/gst/purchases/` | GST bills and the buyer's debit notes built on `document` and `purchases`, input tax credit eligibility, deadline and unpaid-bill reversal, reverse charge and self-invoices |
 | `src/gst/returns/` | GST returns built from invoices: the pure GSTR-1 builder, its portal-schema DTOs and JSON export, the pure GSTR-3B builder (Table 3.1 outward supplies and Table 3.2 inter-state supplies to unregistered persons) and its portal JSON export, the shared portal number serialisers (`portal.rs`), and `ReturnPeriod` |
 | `src/gst/data/` | HSN/SAC master data embedded at compile time, loaded by `gst::invoice::hsn_lookup`: `hsn_master.json` (checked rates, always with `india`) and `hsn_codes.json` (the portal's whole list, only with `hsn-catalog`) |
 | `src/reconciliation/` | Pure matching engine, split by pass, with scoring and the report |
@@ -38,7 +39,7 @@ Name types, fields and docs by the side of trade they belong to. Don't use "bill
 | Value before tax | Revenue | Expense |
 | Tax | Output tax | Input tax |
 
-Exception: under GST (Section 34(3) of the CGST Act) a seller issues a debit note to raise an invoice's value. It lives in `gst` as `GstDebitNote`, and the general core never has a sales-side debit note.
+Exception: under GST (Section 34(3) of the CGST Act) a seller issues a debit note to raise an invoice's value. Its name in `gst` is `GstDebitNote` (not written yet), and the general core never has a sales-side debit note. The buyer's debit note against a supplier's GST bill is therefore `GstPurchaseDebitNote`.
 
 ## Coding standards
 
@@ -68,6 +69,7 @@ Exception: under GST (Section 34(3) of the CGST Act) a seller issues a debit not
 | Tax on a line | a `TaxRegime` impl: `NoTax`, `FlatRate`, `GstRegime` |
 | Turning legs into journal entries | `document::posting::legs_to_entries` over any `Leg`, and `merge_entries`; sales legs and accounts: `sales::posting`; purchase legs, reverse charge and round-off: `purchases::posting` |
 | Matching a bill to its order and receipts | `purchases::matching` |
+| 30 November deadlines (credit notes, input tax credit) | `gst::invoice::note::november_after_year_of` |
 | Printing amounts (Indian grouping, amount in words) | `utils::formatting` |
 
 If you are about to copy a block, extract it into its home instead.
@@ -146,7 +148,7 @@ cargo doc --no-deps --all-features
 for ex in basic_ledger invoice purchase reconciliation pagination_demo api_pagination_patterns web_integration; do
   cargo run -q --example "$ex" > /dev/null || echo "FAILED: $ex"
 done
-for ex in gst_calculations gst_invoice gstr1_export; do
+for ex in gst_calculations gst_invoice gst_purchase gstr1_export; do
   cargo run -q --features india --example "$ex" > /dev/null || echo "FAILED: $ex"
 done
 cargo run -q --features pdf --example gst_invoice_pdf > /dev/null || echo "FAILED: gst_invoice_pdf"

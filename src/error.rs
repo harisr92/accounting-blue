@@ -12,6 +12,8 @@ use crate::gst::invoice::PdfError;
 #[cfg(feature = "india")]
 use crate::gst::invoice::{InvoiceError, PostingError};
 #[cfg(feature = "india")]
+use crate::gst::purchases::GstPurchaseError;
+#[cfg(feature = "india")]
 use crate::gst::returns::Gstr1Error;
 #[cfg(feature = "india")]
 use crate::gst::tax::GstError;
@@ -47,6 +49,10 @@ pub enum Error {
     #[cfg(feature = "india")]
     #[error(transparent)]
     Posting(#[from] PostingError),
+    /// A GST bill or debit note could not be built or posted
+    #[cfg(feature = "india")]
+    #[error(transparent)]
+    GstPurchase(#[from] GstPurchaseError),
     /// A GSTR-1 return could not be built or written
     #[cfg(feature = "india")]
     #[error(transparent)]
