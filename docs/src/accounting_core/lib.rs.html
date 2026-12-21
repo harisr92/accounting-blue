@@ -20,7 +20,7 @@
 <a href=#20 id=20 data-nosnippet>20</a>//!
 <a href=#21 id=21 data-nosnippet>21</a>//! | Feature | Adds |
 <a href=#22 id=22 data-nosnippet>22</a>//! |---------|------|
-<a href=#23 id=23 data-nosnippet>23</a>//! | `india` | Indian GST on top of the invoicing core: rates and CGST/SGST/IGST maths (`gst::tax`), GSTIN, HSN/SAC master data, GST invoices and credit notes (`gst::invoice`), GSTR-1 and GSTR-3B returns with portal JSON export (`gst::returns`), and Indian amount formatting (`utils::formatting`) |
+<a href=#23 id=23 data-nosnippet>23</a>//! | `india` | Indian GST on top of the invoicing core: rates and CGST/SGST/IGST maths (`gst::tax`), GSTIN, HSN/SAC master data, GST invoices and credit notes (`gst::invoice`), suppliers' GST bills, input tax credit and reverse charge (`gst::purchases`), GSTR-1 and GSTR-3B returns with portal JSON export (`gst::returns`), and Indian amount formatting (`utils::formatting`) |
 <a href=#24 id=24 data-nosnippet>24</a>//! | `hsn-catalog` | The GST portal's whole HSN/SAC list with descriptions in [`HsnMaster::global`] (about 1.8 MB in the binary); turns on `india` |
 <a href=#25 id=25 data-nosnippet>25</a>//! | `pdf` | Renders GST invoices to PDF; turns on `india` |
 <a href=#26 id=26 data-nosnippet>26</a>//!
@@ -268,74 +268,81 @@
 <a href=#268 id=268 data-nosnippet>268</a>//! - `purchase.rs` - An order, a part delivery, the matched bill, a return and the payment
 <a href=#269 id=269 data-nosnippet>269</a>//! - `gst_calculations.rs` - CGST/SGST/IGST maths (needs the `india` feature)
 <a href=#270 id=270 data-nosnippet>270</a>//! - `gst_invoice.rs` - GSTIN validation, HSN/SAC rate lookup and B2B GST invoices (needs `india`)
-<a href=#271 id=271 data-nosnippet>271</a>//! - `gstr1_export.rs` - Aggregating a month of invoices into GSTR-1 and GSTR-3B and exporting
-<a href=#272 id=272 data-nosnippet>272</a>//!   both as portal JSON (needs `india`)
-<a href=#273 id=273 data-nosnippet>273</a>//! - `gst_invoice_pdf.rs` - Rendering a GST invoice to PDF (needs the `pdf` feature)
-<a href=#274 id=274 data-nosnippet>274</a>
-<a href=#275 id=275 data-nosnippet>275</a></span><span class="attr">#![forbid(unsafe_code)]
-<a href=#276 id=276 data-nosnippet>276</a>#![warn(missing_docs)]
-<a href=#277 id=277 data-nosnippet>277</a>#![cfg_attr(
-<a href=#278 id=278 data-nosnippet>278</a>    not(test),
-<a href=#279 id=279 data-nosnippet>279</a>    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
-<a href=#280 id=280 data-nosnippet>280</a>)]
-<a href=#281 id=281 data-nosnippet>281</a>#![cfg_attr(not(test), warn(clippy::too_many_lines))]
-<a href=#282 id=282 data-nosnippet>282</a>
-<a href=#283 id=283 data-nosnippet>283</a></span><span class="kw">pub mod </span>document;
-<a href=#284 id=284 data-nosnippet>284</a><span class="kw">pub mod </span>error;
-<a href=#285 id=285 data-nosnippet>285</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
-<a href=#286 id=286 data-nosnippet>286</a></span><span class="kw">pub mod </span>gst;
-<a href=#287 id=287 data-nosnippet>287</a><span class="kw">pub mod </span>ledger;
-<a href=#288 id=288 data-nosnippet>288</a><span class="kw">pub mod </span>money;
-<a href=#289 id=289 data-nosnippet>289</a><span class="kw">pub mod </span>purchases;
-<a href=#290 id=290 data-nosnippet>290</a><span class="kw">pub mod </span>reconciliation;
-<a href=#291 id=291 data-nosnippet>291</a><span class="kw">pub mod </span>reports;
-<a href=#292 id=292 data-nosnippet>292</a><span class="kw">pub mod </span>sales;
-<a href=#293 id=293 data-nosnippet>293</a><span class="kw">pub mod </span>traits;
-<a href=#294 id=294 data-nosnippet>294</a><span class="kw">pub mod </span>types;
-<a href=#295 id=295 data-nosnippet>295</a><span class="kw">pub mod </span>utils;
-<a href=#296 id=296 data-nosnippet>296</a>
-<a href=#297 id=297 data-nosnippet>297</a><span class="kw">pub use </span>document::{
-<a href=#298 id=298 data-nosnippet>298</a>    apportion, Discount, DiscountError, Document, DocumentError, DocumentLine, FlatRate, Leg,
-<a href=#299 id=299 data-nosnippet>299</a>    LineItem, NoTax, PostingLeg, TaxBreakdown, TaxComponent, TaxRegime,
-<a href=#300 id=300 data-nosnippet>300</a>};
-<a href=#301 id=301 data-nosnippet>301</a><span class="kw">pub use </span>error::{BoxError, Error, FieldError, LedgerError, LedgerResult, PaginationError, <span class="prelude-ty">Result</span>};
-<a href=#302 id=302 data-nosnippet>302</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
-<a href=#303 id=303 data-nosnippet>303</a></span><span class="kw">pub use </span>gst::invoice::{state_label, state_name, InvoiceDetails, PaymentDetails};
-<a href=#304 id=304 data-nosnippet>304</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
-<a href=#305 id=305 data-nosnippet>305</a></span><span class="kw">pub use </span>gst::invoice::{
-<a href=#306 id=306 data-nosnippet>306</a>    validate_credit_note, validate_invoice, ComplianceIssue, GstBreakdown, GstCreditNote,
-<a href=#307 id=307 data-nosnippet>307</a>    GstDocument, GstInvoice, GstLineItem, Gstin, HsnMaster, HsnSacEntry, HsnSacKind,
-<a href=#308 id=308 data-nosnippet>308</a>    InvoiceAccounts, InvoiceError, InvoiceParties, InvoiceParty, InvoicePrint,
-<a href=#309 id=309 data-nosnippet>309</a>    InvoiceValidationReport, PostingError, Recipient, SellerRegistration, Severity, StateCode,
-<a href=#310 id=310 data-nosnippet>310</a>    SupplyKind, SupplyTreatment,
-<a href=#311 id=311 data-nosnippet>311</a>};
-<a href=#312 id=312 data-nosnippet>312</a><span class="attr">#[cfg(feature = <span class="string">"pdf"</span>)]
-<a href=#313 id=313 data-nosnippet>313</a></span><span class="kw">pub use </span>gst::invoice::{PdfError, PdfFont, PdfOptions};
-<a href=#314 id=314 data-nosnippet>314</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
-<a href=#315 id=315 data-nosnippet>315</a></span><span class="kw">pub use </span>gst::returns::{Gstr1Error, Gstr1Return, Gstr3bOutward, ReturnPeriod};
-<a href=#316 id=316 data-nosnippet>316</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
-<a href=#317 id=317 data-nosnippet>317</a></span><span class="kw">pub use </span>gst::tax::{GstCalculation, GstCalculator, GstCategory, GstError, GstRate};
-<a href=#318 id=318 data-nosnippet>318</a><span class="kw">pub use </span>ledger::{
-<a href=#319 id=319 data-nosnippet>319</a>    patterns, BillPaymentWithTaxParams, InvoiceWithTaxParams, Ledger, TransactionBuilder,
-<a href=#320 id=320 data-nosnippet>320</a>    STANDARD_CHART,
-<a href=#321 id=321 data-nosnippet>321</a>};
-<a href=#322 id=322 data-nosnippet>322</a><span class="kw">pub use </span>purchases::{
-<a href=#323 id=323 data-nosnippet>323</a>    match_bill, order_progress, Bill, DebitNote, GoodsReceipt, MatchIssue, MatchTolerance,
-<a href=#324 id=324 data-nosnippet>324</a>    PurchaseAccounts, PurchaseLeg, PurchaseLine, PurchaseOrder, ReceiptLine,
-<a href=#325 id=325 data-nosnippet>325</a>};
-<a href=#326 id=326 data-nosnippet>326</a><span class="kw">pub use </span>reports::{
-<a href=#327 id=327 data-nosnippet>327</a>    BalanceSheet, CashFlowItem, CashFlowStatement, IncomeStatement, LedgerIntegrityReport,
+<a href=#271 id=271 data-nosnippet>271</a>//! - `gst_purchase.rs` - Blocked credit, reverse charge and the unpaid-bill reversal (needs `india`)
+<a href=#272 id=272 data-nosnippet>272</a>//! - `gstr1_export.rs` - Aggregating a month of invoices into GSTR-1 and GSTR-3B and exporting
+<a href=#273 id=273 data-nosnippet>273</a>//!   both as portal JSON (needs `india`)
+<a href=#274 id=274 data-nosnippet>274</a>//! - `gst_invoice_pdf.rs` - Rendering a GST invoice to PDF (needs the `pdf` feature)
+<a href=#275 id=275 data-nosnippet>275</a>
+<a href=#276 id=276 data-nosnippet>276</a></span><span class="attr">#![forbid(unsafe_code)]
+<a href=#277 id=277 data-nosnippet>277</a>#![warn(missing_docs)]
+<a href=#278 id=278 data-nosnippet>278</a>#![cfg_attr(
+<a href=#279 id=279 data-nosnippet>279</a>    not(test),
+<a href=#280 id=280 data-nosnippet>280</a>    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+<a href=#281 id=281 data-nosnippet>281</a>)]
+<a href=#282 id=282 data-nosnippet>282</a>#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+<a href=#283 id=283 data-nosnippet>283</a>
+<a href=#284 id=284 data-nosnippet>284</a></span><span class="kw">pub mod </span>document;
+<a href=#285 id=285 data-nosnippet>285</a><span class="kw">pub mod </span>error;
+<a href=#286 id=286 data-nosnippet>286</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
+<a href=#287 id=287 data-nosnippet>287</a></span><span class="kw">pub mod </span>gst;
+<a href=#288 id=288 data-nosnippet>288</a><span class="kw">pub mod </span>ledger;
+<a href=#289 id=289 data-nosnippet>289</a><span class="kw">pub mod </span>money;
+<a href=#290 id=290 data-nosnippet>290</a><span class="kw">pub mod </span>purchases;
+<a href=#291 id=291 data-nosnippet>291</a><span class="kw">pub mod </span>reconciliation;
+<a href=#292 id=292 data-nosnippet>292</a><span class="kw">pub mod </span>reports;
+<a href=#293 id=293 data-nosnippet>293</a><span class="kw">pub mod </span>sales;
+<a href=#294 id=294 data-nosnippet>294</a><span class="kw">pub mod </span>traits;
+<a href=#295 id=295 data-nosnippet>295</a><span class="kw">pub mod </span>types;
+<a href=#296 id=296 data-nosnippet>296</a><span class="kw">pub mod </span>utils;
+<a href=#297 id=297 data-nosnippet>297</a>
+<a href=#298 id=298 data-nosnippet>298</a><span class="kw">pub use </span>document::{
+<a href=#299 id=299 data-nosnippet>299</a>    apportion, Discount, DiscountError, Document, DocumentError, DocumentLine, FlatRate, Leg,
+<a href=#300 id=300 data-nosnippet>300</a>    LineItem, NoTax, PostingLeg, TaxBreakdown, TaxComponent, TaxRegime,
+<a href=#301 id=301 data-nosnippet>301</a>};
+<a href=#302 id=302 data-nosnippet>302</a><span class="kw">pub use </span>error::{BoxError, Error, FieldError, LedgerError, LedgerResult, PaginationError, <span class="prelude-ty">Result</span>};
+<a href=#303 id=303 data-nosnippet>303</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
+<a href=#304 id=304 data-nosnippet>304</a></span><span class="kw">pub use </span>gst::invoice::{state_label, state_name, InvoiceDetails, PaymentDetails};
+<a href=#305 id=305 data-nosnippet>305</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
+<a href=#306 id=306 data-nosnippet>306</a></span><span class="kw">pub use </span>gst::invoice::{
+<a href=#307 id=307 data-nosnippet>307</a>    validate_credit_note, validate_invoice, ComplianceIssue, GstBreakdown, GstCreditNote,
+<a href=#308 id=308 data-nosnippet>308</a>    GstDocument, GstInvoice, GstLineItem, Gstin, HsnMaster, HsnSacEntry, HsnSacKind,
+<a href=#309 id=309 data-nosnippet>309</a>    InvoiceAccounts, InvoiceError, InvoiceParties, InvoiceParty, InvoicePrint,
+<a href=#310 id=310 data-nosnippet>310</a>    InvoiceValidationReport, PostingError, Recipient, SellerRegistration, Severity, StateCode,
+<a href=#311 id=311 data-nosnippet>311</a>    SupplyKind, SupplyTreatment,
+<a href=#312 id=312 data-nosnippet>312</a>};
+<a href=#313 id=313 data-nosnippet>313</a><span class="attr">#[cfg(feature = <span class="string">"pdf"</span>)]
+<a href=#314 id=314 data-nosnippet>314</a></span><span class="kw">pub use </span>gst::invoice::{PdfError, PdfFont, PdfOptions};
+<a href=#315 id=315 data-nosnippet>315</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
+<a href=#316 id=316 data-nosnippet>316</a></span><span class="kw">pub use </span>gst::purchases::{
+<a href=#317 id=317 data-nosnippet>317</a>    validate_gst_bill, validate_gst_purchase_debit_note, GstBill, GstBillLine,
+<a href=#318 id=318 data-nosnippet>318</a>    GstPurchaseDebitNote, GstPurchaseDocument, GstPurchaseError, GstPurchaseOrder, ItcEligibility,
+<a href=#319 id=319 data-nosnippet>319</a>    PurchaseIssue, SelfInvoice,
+<a href=#320 id=320 data-nosnippet>320</a>};
+<a href=#321 id=321 data-nosnippet>321</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
+<a href=#322 id=322 data-nosnippet>322</a></span><span class="kw">pub use </span>gst::returns::{Gstr1Error, Gstr1Return, Gstr3bOutward, ReturnPeriod};
+<a href=#323 id=323 data-nosnippet>323</a><span class="attr">#[cfg(feature = <span class="string">"india"</span>)]
+<a href=#324 id=324 data-nosnippet>324</a></span><span class="kw">pub use </span>gst::tax::{GstCalculation, GstCalculator, GstCategory, GstError, GstRate};
+<a href=#325 id=325 data-nosnippet>325</a><span class="kw">pub use </span>ledger::{
+<a href=#326 id=326 data-nosnippet>326</a>    patterns, BillPaymentWithTaxParams, InvoiceWithTaxParams, Ledger, TransactionBuilder,
+<a href=#327 id=327 data-nosnippet>327</a>    STANDARD_CHART,
 <a href=#328 id=328 data-nosnippet>328</a>};
-<a href=#329 id=329 data-nosnippet>329</a><span class="kw">pub use </span>sales::{CreditNote, Invoice, SalesAccounts};
-<a href=#330 id=330 data-nosnippet>330</a><span class="kw">pub use </span>traits::{
-<a href=#331 id=331 data-nosnippet>331</a>    AccountStore, AccountValidator, LedgerStorage, TransactionStore, TransactionValidator,
+<a href=#329 id=329 data-nosnippet>329</a><span class="kw">pub use </span>purchases::{
+<a href=#330 id=330 data-nosnippet>330</a>    match_bill, order_progress, Bill, DebitNote, GoodsReceipt, MatchIssue, MatchTolerance,
+<a href=#331 id=331 data-nosnippet>331</a>    PurchaseAccounts, PurchaseLeg, PurchaseLine, PurchaseOrder, ReceiptLine,
 <a href=#332 id=332 data-nosnippet>332</a>};
-<a href=#333 id=333 data-nosnippet>333</a><span class="kw">pub use </span>types::{
-<a href=#334 id=334 data-nosnippet>334</a>    Account, AccountBalance, AccountType, Entry, EntryType, ListResponse, PaginatedResponse,
-<a href=#335 id=335 data-nosnippet>335</a>    PaginationOption, PaginationParams, Transaction, TransactionFilter, TrialBalance,
-<a href=#336 id=336 data-nosnippet>336</a>};
-<a href=#337 id=337 data-nosnippet>337</a><span class="kw">pub use </span>utils::validation::{DefaultAccountValidator, DefaultTransactionValidator};
-<a href=#338 id=338 data-nosnippet>338</a>
-<a href=#339 id=339 data-nosnippet>339</a><span class="attr">#[cfg(test)]
-<a href=#340 id=340 data-nosnippet>340</a></span><span class="kw">mod </span>tests;
+<a href=#333 id=333 data-nosnippet>333</a><span class="kw">pub use </span>reports::{
+<a href=#334 id=334 data-nosnippet>334</a>    BalanceSheet, CashFlowItem, CashFlowStatement, IncomeStatement, LedgerIntegrityReport,
+<a href=#335 id=335 data-nosnippet>335</a>};
+<a href=#336 id=336 data-nosnippet>336</a><span class="kw">pub use </span>sales::{CreditNote, Invoice, SalesAccounts};
+<a href=#337 id=337 data-nosnippet>337</a><span class="kw">pub use </span>traits::{
+<a href=#338 id=338 data-nosnippet>338</a>    AccountStore, AccountValidator, LedgerStorage, TransactionStore, TransactionValidator,
+<a href=#339 id=339 data-nosnippet>339</a>};
+<a href=#340 id=340 data-nosnippet>340</a><span class="kw">pub use </span>types::{
+<a href=#341 id=341 data-nosnippet>341</a>    Account, AccountBalance, AccountType, Entry, EntryType, ListResponse, PaginatedResponse,
+<a href=#342 id=342 data-nosnippet>342</a>    PaginationOption, PaginationParams, Transaction, TransactionFilter, TrialBalance,
+<a href=#343 id=343 data-nosnippet>343</a>};
+<a href=#344 id=344 data-nosnippet>344</a><span class="kw">pub use </span>utils::validation::{DefaultAccountValidator, DefaultTransactionValidator};
+<a href=#345 id=345 data-nosnippet>345</a>
+<a href=#346 id=346 data-nosnippet>346</a><span class="attr">#[cfg(test)]
+<a href=#347 id=347 data-nosnippet>347</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

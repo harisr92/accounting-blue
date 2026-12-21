@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["invoice","returns","tax"]};
+window.SIDEBAR_ITEMS = {"mod":["invoice","purchases","returns","tax"]};

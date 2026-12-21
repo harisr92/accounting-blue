@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["UNPAID_REVERSAL_DAYS"],"enum":["BlockedCredit","ItcEligibility","ItcStatus"],"fn":["itc_deadline","unpaid_reversal"],"struct":["ItcAmount"]};

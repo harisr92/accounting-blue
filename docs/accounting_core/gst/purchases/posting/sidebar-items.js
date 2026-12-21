@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["GstPurchaseError"],"fn":["gst_purchase_accounts","with_gst_reverse_charge"]};

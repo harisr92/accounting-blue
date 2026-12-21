@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"mod":["bill","debit_note","document","itc","posting","reverse_charge","validation"]};

@@ -1,0 +1,235 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `src/gst/purchases/validation.rs`."><title>validation.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../../" data-static-root-path="../../../../static.files/" data-current-crate="accounting_core" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../../static.files/src-script-813739b1.js"></script><script defer src="../../../../src-files.js"></script><script defer src="../../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">accounting_core/gst/purchases/</div>validation.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Compliance checks for GST bills and the debit notes against them
+<a href=#2 id=2 data-nosnippet>2</a>//!
+<a href=#3 id=3 data-nosnippet>3</a>//! [`validate_gst_bill`] and [`validate_gst_purchase_debit_note`] list every [`PurchaseIssue`]
+<a href=#4 id=4 data-nosnippet>4</a>//! found. The rules a purchase shares with an invoice come from
+<a href=#5 id=5 data-nosnippet>5</a>//! [`invoice::validation`](crate::gst::invoice::validation). An error means the document must not
+<a href=#6 id=6 data-nosnippet>6</a>//! be posted. What only puts the credit at risk is a warning, because the supplier is owed all
+<a href=#7 id=7 data-nosnippet>7</a>//! the same.
+<a href=#8 id=8 data-nosnippet>8</a>
+<a href=#9 id=9 data-nosnippet>9</a></span><span class="kw">use </span><span class="kw">super</span>::bill::GstBill;
+<a href=#10 id=10 data-nosnippet>10</a><span class="kw">use </span><span class="kw">super</span>::debit_note::GstPurchaseDebitNote;
+<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span><span class="kw">super</span>::document::GstPurchaseDocument;
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span><span class="kw">crate</span>::document::validation::{<span class="self">self </span><span class="kw">as </span>rules, Issue, Severity, ValidationReport};
+<a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span><span class="kw">crate</span>::gst::invoice::types::invoice_number_error;
+<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span><span class="kw">crate</span>::gst::invoice::validation::{hsn_master_issue, hsn_sac_shape_issue, line_fields_issue};
+<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span><span class="kw">crate</span>::gst::invoice::{ComplianceIssue, GstLineItem, HsnMaster, InvoiceNumberError};
+<a href=#16 id=16 data-nosnippet>16</a><span class="kw">use </span>bigdecimal::{BigDecimal, Zero};
+<a href=#17 id=17 data-nosnippet>17</a><span class="kw">use </span>chrono::NaiveDate;
+<a href=#18 id=18 data-nosnippet>18</a>
+<a href=#19 id=19 data-nosnippet>19</a><span class="doccomment">/// One rule a GST bill or debit note breaks
+<a href=#20 id=20 data-nosnippet>20</a>///
+<a href=#21 id=21 data-nosnippet>21</a>/// `line` fields count from 0; messages number lines from 1.
+<a href=#22 id=22 data-nosnippet>22</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+<a href=#23 id=23 data-nosnippet>23</a></span><span class="kw">pub enum </span>PurchaseIssue {
+<a href=#24 id=24 data-nosnippet>24</a>    <span class="doccomment">/// A rule every GST document must meet
+<a href=#25 id=25 data-nosnippet>25</a>    </span><span class="attr">#[error(transparent)]
+<a href=#26 id=26 data-nosnippet>26</a>    </span>Document(<span class="attr">#[from] </span>ComplianceIssue),
+<a href=#27 id=27 data-nosnippet>27</a>    <span class="doccomment">/// A registered supplier's bill number breaks the rule for tax invoices, which puts the credit
+<a href=#28 id=28 data-nosnippet>28</a>    /// at risk
+<a href=#29 id=29 data-nosnippet>29</a>    </span><span class="attr">#[error(<span class="string">"supplier's bill number {value}: {reason}"</span>)]
+<a href=#30 id=30 data-nosnippet>30</a>    </span>SupplierNumber {
+<a href=#31 id=31 data-nosnippet>31</a>        <span class="doccomment">/// The number on the bill
+<a href=#32 id=32 data-nosnippet>32</a>        </span>value: String,
+<a href=#33 id=33 data-nosnippet>33</a>        <span class="doccomment">/// The rule it breaks
+<a href=#34 id=34 data-nosnippet>34</a>        </span>reason: InvoiceNumberError,
+<a href=#35 id=35 data-nosnippet>35</a>    },
+<a href=#36 id=36 data-nosnippet>36</a>    <span class="doccomment">/// A supplier under composition or not registered charges tax, which it may not
+<a href=#37 id=37 data-nosnippet>37</a>    </span><span class="attr">#[error(<span class="string">"line {}: this supplier can't charge GST, but the line carries {rate}%"</span>, .line + <span class="number">1</span>)]
+<a href=#38 id=38 data-nosnippet>38</a>    </span>TaxNotChargeable {
+<a href=#39 id=39 data-nosnippet>39</a>        <span class="doccomment">/// Position of the line, from 0
+<a href=#40 id=40 data-nosnippet>40</a>        </span>line: usize,
+<a href=#41 id=41 data-nosnippet>41</a>        <span class="doccomment">/// The rate it carries
+<a href=#42 id=42 data-nosnippet>42</a>        </span>rate: BigDecimal,
+<a href=#43 id=43 data-nosnippet>43</a>    },
+<a href=#44 id=44 data-nosnippet>44</a>    <span class="doccomment">/// A reverse-charge bill has no taxed line, so there is no tax to pay
+<a href=#45 id=45 data-nosnippet>45</a>    </span><span class="attr">#[error(<span class="string">"reverse charge applies, but no line carries a GST rate"</span>)]
+<a href=#46 id=46 data-nosnippet>46</a>    </span>ReverseChargeWithoutTax,
+<a href=#47 id=47 data-nosnippet>47</a>    <span class="doccomment">/// A reverse charge on an unregistered supplier has no self-invoice yet
+<a href=#48 id=48 data-nosnippet>48</a>    </span><span class="attr">#[error(<span class="string">"a purchase under reverse charge from an unregistered supplier needs a self-invoice"</span>)]
+<a href=#49 id=49 data-nosnippet>49</a>    </span>SelfInvoiceMissing,
+<a href=#50 id=50 data-nosnippet>50</a>    <span class="doccomment">/// The self-invoice was issued too long after the supply was received
+<a href=#51 id=51 data-nosnippet>51</a>    </span><span class="attr">#[error(<span class="string">"self-invoice dated {date} was due by {due_by}"</span>)]
+<a href=#52 id=52 data-nosnippet>52</a>    </span>SelfInvoiceLate {
+<a href=#53 id=53 data-nosnippet>53</a>        <span class="doccomment">/// Date it was issued
+<a href=#54 id=54 data-nosnippet>54</a>        </span>date: NaiveDate,
+<a href=#55 id=55 data-nosnippet>55</a>        <span class="doccomment">/// Last day to issue it
+<a href=#56 id=56 data-nosnippet>56</a>        </span>due_by: NaiveDate,
+<a href=#57 id=57 data-nosnippet>57</a>    },
+<a href=#58 id=58 data-nosnippet>58</a>    <span class="doccomment">/// The supplier hasn't issued the credit note that makes a debit note count for GST
+<a href=#59 id=59 data-nosnippet>59</a>    </span><span class="attr">#[error(<span class="string">"the supplier's credit note for this debit note is not recorded"</span>)]
+<a href=#60 id=60 data-nosnippet>60</a>    </span>SupplierCreditNoteMissing,
+<a href=#61 id=61 data-nosnippet>61</a>}
+<a href=#62 id=62 data-nosnippet>62</a>
+<a href=#63 id=63 data-nosnippet>63</a><span class="kw">impl </span>Issue <span class="kw">for </span>PurchaseIssue {
+<a href=#64 id=64 data-nosnippet>64</a>    <span class="kw">fn </span>severity(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Severity {
+<a href=#65 id=65 data-nosnippet>65</a>        <span class="kw">match </span><span class="self">self </span>{
+<a href=#66 id=66 data-nosnippet>66</a>            <span class="self">Self</span>::Document(issue) =&gt; issue.severity(),
+<a href=#67 id=67 data-nosnippet>67</a>            <span class="self">Self</span>::TaxNotChargeable { .. } =&gt; Severity::Error,
+<a href=#68 id=68 data-nosnippet>68</a>            <span class="self">Self</span>::SupplierNumber { .. }
+<a href=#69 id=69 data-nosnippet>69</a>            | <span class="self">Self</span>::ReverseChargeWithoutTax
+<a href=#70 id=70 data-nosnippet>70</a>            | <span class="self">Self</span>::SelfInvoiceMissing
+<a href=#71 id=71 data-nosnippet>71</a>            | <span class="self">Self</span>::SelfInvoiceLate { .. }
+<a href=#72 id=72 data-nosnippet>72</a>            | <span class="self">Self</span>::SupplierCreditNoteMissing =&gt; Severity::Warning,
+<a href=#73 id=73 data-nosnippet>73</a>        }
+<a href=#74 id=74 data-nosnippet>74</a>    }
+<a href=#75 id=75 data-nosnippet>75</a>}
+<a href=#76 id=76 data-nosnippet>76</a>
+<a href=#77 id=77 data-nosnippet>77</a><span class="doccomment">/// Check a GST bill against every rule, as of `as_of` and with the HSN/SAC codes in `master`
+<a href=#78 id=78 data-nosnippet>78</a>///
+<a href=#79 id=79 data-nosnippet>79</a>/// # Example
+<a href=#80 id=80 data-nosnippet>80</a>///
+<a href=#81 id=81 data-nosnippet>81</a>/// ```
+<a href=#82 id=82 data-nosnippet>82</a>/// use accounting_core::gst::invoice::{GstLineItem, Gstin, HsnMaster, SellerRegistration, StateCode};
+<a href=#83 id=83 data-nosnippet>83</a>/// use accounting_core::gst::purchases::{validate_gst_bill, GstBill, PurchaseIssue};
+<a href=#84 id=84 data-nosnippet>84</a>/// use bigdecimal::BigDecimal;
+<a href=#85 id=85 data-nosnippet>85</a>/// use chrono::NaiveDate;
+<a href=#86 id=86 data-nosnippet>86</a>///
+<a href=#87 id=87 data-nosnippet>87</a>/// # fn main() -&gt; Result&lt;(), accounting_core::Error&gt; {
+<a href=#88 id=88 data-nosnippet>88</a>/// let date = NaiveDate::from_ymd_opt(2025, 11, 15).unwrap();
+<a href=#89 id=89 data-nosnippet>89</a>/// let line = GstLineItem::new("998314", "IT consulting", BigDecimal::from(1),
+<a href=#90 id=90 data-nosnippet>90</a>///     BigDecimal::from(1000), BigDecimal::from(18))?;
+<a href=#91 id=91 data-nosnippet>91</a>/// let supplier = SellerRegistration::Unregistered { state: StateCode::parse("27")? };
+<a href=#92 id=92 data-nosnippet>92</a>/// let bill = GstBill::new("7", date, "A Freelancer", supplier,
+<a href=#93 id=93 data-nosnippet>93</a>///     Gstin::parse("27AAPFU0939F1ZV")?, vec![line.into()])?;
+<a href=#94 id=94 data-nosnippet>94</a>///
+<a href=#95 id=95 data-nosnippet>95</a>/// // An unregistered supplier can't charge the 18%
+<a href=#96 id=96 data-nosnippet>96</a>/// let report = validate_gst_bill(&amp;bill, date, HsnMaster::global());
+<a href=#97 id=97 data-nosnippet>97</a>/// assert!(matches!(report.issues(), [PurchaseIssue::TaxNotChargeable { line: 0, .. }]));
+<a href=#98 id=98 data-nosnippet>98</a>/// # Ok(())
+<a href=#99 id=99 data-nosnippet>99</a>/// # }
+<a href=#100 id=100 data-nosnippet>100</a>/// ```
+<a href=#101 id=101 data-nosnippet>101</a></span><span class="attr">#[must_use]
+<a href=#102 id=102 data-nosnippet>102</a></span><span class="kw">pub fn </span>validate_gst_bill(
+<a href=#103 id=103 data-nosnippet>103</a>    bill: <span class="kw-2">&amp;</span>GstBill,
+<a href=#104 id=104 data-nosnippet>104</a>    as_of: NaiveDate,
+<a href=#105 id=105 data-nosnippet>105</a>    master: <span class="kw-2">&amp;</span>HsnMaster,
+<a href=#106 id=106 data-nosnippet>106</a>) -&gt; ValidationReport&lt;PurchaseIssue&gt; {
+<a href=#107 id=107 data-nosnippet>107</a>    ValidationReport::new(
+<a href=#108 id=108 data-nosnippet>108</a>        purchase_errors(bill, as_of)
+<a href=#109 id=109 data-nosnippet>109</a>            .into_iter()
+<a href=#110 id=110 data-nosnippet>110</a>            .chain(shared_warnings(bill, bill.date, master))
+<a href=#111 id=111 data-nosnippet>111</a>            .chain(supplier_number_issue(bill))
+<a href=#112 id=112 data-nosnippet>112</a>            .chain(reverse_charge_issues(bill))
+<a href=#113 id=113 data-nosnippet>113</a>            .collect(),
+<a href=#114 id=114 data-nosnippet>114</a>    )
+<a href=#115 id=115 data-nosnippet>115</a>}
+<a href=#116 id=116 data-nosnippet>116</a>
+<a href=#117 id=117 data-nosnippet>117</a><span class="doccomment">/// Check a buyer's debit note against every rule, as [`validate_gst_bill`] checks a bill
+<a href=#118 id=118 data-nosnippet>118</a></span><span class="attr">#[must_use]
+<a href=#119 id=119 data-nosnippet>119</a></span><span class="kw">pub fn </span>validate_gst_purchase_debit_note(
+<a href=#120 id=120 data-nosnippet>120</a>    note: <span class="kw-2">&amp;</span>GstPurchaseDebitNote,
+<a href=#121 id=121 data-nosnippet>121</a>    as_of: NaiveDate,
+<a href=#122 id=122 data-nosnippet>122</a>    master: <span class="kw-2">&amp;</span>HsnMaster,
+<a href=#123 id=123 data-nosnippet>123</a>) -&gt; ValidationReport&lt;PurchaseIssue&gt; {
+<a href=#124 id=124 data-nosnippet>124</a>    <span class="kw">let </span>unanswered = note
+<a href=#125 id=125 data-nosnippet>125</a>        .supplier_credit_note
+<a href=#126 id=126 data-nosnippet>126</a>        .is_none()
+<a href=#127 id=127 data-nosnippet>127</a>        .then_some(PurchaseIssue::SupplierCreditNoteMissing);
+<a href=#128 id=128 data-nosnippet>128</a>    ValidationReport::new(
+<a href=#129 id=129 data-nosnippet>129</a>        purchase_errors(note, as_of)
+<a href=#130 id=130 data-nosnippet>130</a>            .into_iter()
+<a href=#131 id=131 data-nosnippet>131</a>            .chain(shared_warnings(note, note.original.date, master))
+<a href=#132 id=132 data-nosnippet>132</a>            .chain(unanswered)
+<a href=#133 id=133 data-nosnippet>133</a>            .collect(),
+<a href=#134 id=134 data-nosnippet>134</a>    )
+<a href=#135 id=135 data-nosnippet>135</a>}
+<a href=#136 id=136 data-nosnippet>136</a>
+<a href=#137 id=137 data-nosnippet>137</a><span class="doccomment">/// Only the error-severity issues of a bill or debit note
+<a href=#138 id=138 data-nosnippet>138</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>purchase_errors&lt;D: GstPurchaseDocument&gt;(
+<a href=#139 id=139 data-nosnippet>139</a>    document: <span class="kw-2">&amp;</span>D,
+<a href=#140 id=140 data-nosnippet>140</a>    as_of: NaiveDate,
+<a href=#141 id=141 data-nosnippet>141</a>) -&gt; Vec&lt;PurchaseIssue&gt; {
+<a href=#142 id=142 data-nosnippet>142</a>    <span class="kw">let </span>shared = [
+<a href=#143 id=143 data-nosnippet>143</a>        rules::lines_present_rule(document),
+<a href=#144 id=144 data-nosnippet>144</a>        rules::discount_rule(document),
+<a href=#145 id=145 data-nosnippet>145</a>        rules::date_rule(document, as_of),
+<a href=#146 id=146 data-nosnippet>146</a>    ]
+<a href=#147 id=147 data-nosnippet>147</a>    .into_iter()
+<a href=#148 id=148 data-nosnippet>148</a>    .flatten()
+<a href=#149 id=149 data-nosnippet>149</a>    .map(ComplianceIssue::from);
+<a href=#150 id=150 data-nosnippet>150</a>    <span class="kw">let </span>same_party = document
+<a href=#151 id=151 data-nosnippet>151</a>        .supplier_registration()
+<a href=#152 id=152 data-nosnippet>152</a>        .gstin()
+<a href=#153 id=153 data-nosnippet>153</a>        .filter(|supplier| <span class="kw-2">*</span>supplier == document.recipient())
+<a href=#154 id=154 data-nosnippet>154</a>        .map(|supplier| ComplianceIssue::SameSellerAndBuyer(supplier.to_string()));
+<a href=#155 id=155 data-nosnippet>155</a>    shared
+<a href=#156 id=156 data-nosnippet>156</a>        .chain(per_line(document, hsn_sac_shape_issue))
+<a href=#157 id=157 data-nosnippet>157</a>        .chain(per_line(document, line_fields_issue))
+<a href=#158 id=158 data-nosnippet>158</a>        .chain(same_party)
+<a href=#159 id=159 data-nosnippet>159</a>        .map(PurchaseIssue::from)
+<a href=#160 id=160 data-nosnippet>160</a>        .chain(tax_not_chargeable(document))
+<a href=#161 id=161 data-nosnippet>161</a>        .collect()
+<a href=#162 id=162 data-nosnippet>162</a>}
+<a href=#163 id=163 data-nosnippet>163</a>
+<a href=#164 id=164 data-nosnippet>164</a><span class="doccomment">/// Lines that carry a rate on a bill whose supplier may not charge tax; under a reverse charge the
+<a href=#165 id=165 data-nosnippet>165</a>/// rate is what the recipient pays
+<a href=#166 id=166 data-nosnippet>166</a></span><span class="kw">fn </span>tax_not_chargeable&lt;D: GstPurchaseDocument&gt;(document: <span class="kw-2">&amp;</span>D) -&gt; Vec&lt;PurchaseIssue&gt; {
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">if </span>document.is_reverse_charge() || document.supplier_registration().charges_tax() {
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">return </span>Vec::new();
+<a href=#169 id=169 data-nosnippet>169</a>    }
+<a href=#170 id=170 data-nosnippet>170</a>    per_line(document, |line, item| {
+<a href=#171 id=171 data-nosnippet>171</a>        (!item.gst_rate.is_zero()).then(|| PurchaseIssue::TaxNotChargeable {
+<a href=#172 id=172 data-nosnippet>172</a>            line,
+<a href=#173 id=173 data-nosnippet>173</a>            rate: item.gst_rate.clone(),
+<a href=#174 id=174 data-nosnippet>174</a>        })
+<a href=#175 id=175 data-nosnippet>175</a>    })
+<a href=#176 id=176 data-nosnippet>176</a>}
+<a href=#177 id=177 data-nosnippet>177</a>
+<a href=#178 id=178 data-nosnippet>178</a><span class="doccomment">/// The warnings a bill and a debit note can both have; rates are compared with the master's when
+<a href=#179 id=179 data-nosnippet>179</a>/// tax applies and `supply_date` is one its schedule covers
+<a href=#180 id=180 data-nosnippet>180</a></span><span class="kw">fn </span>shared_warnings&lt;D: GstPurchaseDocument&gt;(
+<a href=#181 id=181 data-nosnippet>181</a>    document: <span class="kw-2">&amp;</span>D,
+<a href=#182 id=182 data-nosnippet>182</a>    supply_date: NaiveDate,
+<a href=#183 id=183 data-nosnippet>183</a>    master: <span class="kw-2">&amp;</span>HsnMaster,
+<a href=#184 id=184 data-nosnippet>184</a>) -&gt; Vec&lt;PurchaseIssue&gt; {
+<a href=#185 id=185 data-nosnippet>185</a>    <span class="kw">let </span>taxed = document.is_reverse_charge() || document.supplier_registration().charges_tax();
+<a href=#186 id=186 data-nosnippet>186</a>    <span class="kw">let </span>schedule_applies = taxed &amp;&amp; supply_date &gt;= master.effective_from();
+<a href=#187 id=187 data-nosnippet>187</a>    <span class="kw">let </span>zero_value = rules::zero_value_rule(document)
+<a href=#188 id=188 data-nosnippet>188</a>        .into_iter()
+<a href=#189 id=189 data-nosnippet>189</a>        .map(ComplianceIssue::from);
+<a href=#190 id=190 data-nosnippet>190</a>    per_line(document, |line, item| {
+<a href=#191 id=191 data-nosnippet>191</a>        hsn_master_issue(line, item, master, schedule_applies)
+<a href=#192 id=192 data-nosnippet>192</a>    })
+<a href=#193 id=193 data-nosnippet>193</a>    .into_iter()
+<a href=#194 id=194 data-nosnippet>194</a>    .chain(zero_value)
+<a href=#195 id=195 data-nosnippet>195</a>    .map(PurchaseIssue::from)
+<a href=#196 id=196 data-nosnippet>196</a>    .collect()
+<a href=#197 id=197 data-nosnippet>197</a>}
+<a href=#198 id=198 data-nosnippet>198</a>
+<a href=#199 id=199 data-nosnippet>199</a><span class="doccomment">/// The issue with a registered supplier's bill number; other suppliers number as they like
+<a href=#200 id=200 data-nosnippet>200</a></span><span class="kw">fn </span>supplier_number_issue(bill: <span class="kw-2">&amp;</span>GstBill) -&gt; <span class="prelude-ty">Option</span>&lt;PurchaseIssue&gt; {
+<a href=#201 id=201 data-nosnippet>201</a>    bill.supplier.gstin()<span class="question-mark">?</span>;
+<a href=#202 id=202 data-nosnippet>202</a>    invoice_number_error(<span class="kw-2">&amp;</span>bill.number).map(|reason| PurchaseIssue::SupplierNumber {
+<a href=#203 id=203 data-nosnippet>203</a>        value: bill.number.clone(),
+<a href=#204 id=204 data-nosnippet>204</a>        reason,
+<a href=#205 id=205 data-nosnippet>205</a>    })
+<a href=#206 id=206 data-nosnippet>206</a>}
+<a href=#207 id=207 data-nosnippet>207</a>
+<a href=#208 id=208 data-nosnippet>208</a><span class="doccomment">/// The issues only a reverse charge can have
+<a href=#209 id=209 data-nosnippet>209</a></span><span class="kw">fn </span>reverse_charge_issues(bill: <span class="kw-2">&amp;</span>GstBill) -&gt; Vec&lt;PurchaseIssue&gt; {
+<a href=#210 id=210 data-nosnippet>210</a>    <span class="kw">let </span>untaxed = (bill.reverse_charge &amp;&amp; !bill.lines.iter().any(|line| line.item.charges_gst()))
+<a href=#211 id=211 data-nosnippet>211</a>        .then_some(PurchaseIssue::ReverseChargeWithoutTax);
+<a href=#212 id=212 data-nosnippet>212</a>    <span class="kw">let </span>self_invoice = <span class="kw">match </span><span class="kw-2">&amp;</span>bill.self_invoice {
+<a href=#213 id=213 data-nosnippet>213</a>        <span class="kw">_ if </span>!bill.needs_self_invoice() =&gt; <span class="prelude-val">None</span>,
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Some</span>(PurchaseIssue::SelfInvoiceMissing),
+<a href=#215 id=215 data-nosnippet>215</a>        <span class="prelude-val">Some</span>(issued) =&gt; issued.is_late().then(|| PurchaseIssue::SelfInvoiceLate {
+<a href=#216 id=216 data-nosnippet>216</a>            date: issued.date,
+<a href=#217 id=217 data-nosnippet>217</a>            due_by: issued.due_by(),
+<a href=#218 id=218 data-nosnippet>218</a>        }),
+<a href=#219 id=219 data-nosnippet>219</a>    };
+<a href=#220 id=220 data-nosnippet>220</a>    untaxed.into_iter().chain(self_invoice).collect()
+<a href=#221 id=221 data-nosnippet>221</a>}
+<a href=#222 id=222 data-nosnippet>222</a>
+<a href=#223 id=223 data-nosnippet>223</a><span class="doccomment">/// Issues found on each line by `check`, which is given the line's index and item
+<a href=#224 id=224 data-nosnippet>224</a></span><span class="kw">fn </span>per_line&lt;D: GstPurchaseDocument, I&gt;(
+<a href=#225 id=225 data-nosnippet>225</a>    document: <span class="kw-2">&amp;</span>D,
+<a href=#226 id=226 data-nosnippet>226</a>    check: <span class="kw">impl </span>Fn(usize, <span class="kw-2">&amp;</span>GstLineItem) -&gt; <span class="prelude-ty">Option</span>&lt;I&gt;,
+<a href=#227 id=227 data-nosnippet>227</a>) -&gt; Vec&lt;I&gt; {
+<a href=#228 id=228 data-nosnippet>228</a>    document
+<a href=#229 id=229 data-nosnippet>229</a>        .lines()
+<a href=#230 id=230 data-nosnippet>230</a>        .iter()
+<a href=#231 id=231 data-nosnippet>231</a>        .enumerate()
+<a href=#232 id=232 data-nosnippet>232</a>        .filter_map(|(line, bill_line)| check(line, <span class="kw-2">&amp;</span>bill_line.item))
+<a href=#233 id=233 data-nosnippet>233</a>        .collect()
+<a href=#234 id=234 data-nosnippet>234</a>}
+</code></pre></div></section></main></body></html>

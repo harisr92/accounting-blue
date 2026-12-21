@@ -730,7 +730,7 @@
 <a href=#730 id=730 data-nosnippet>730</a>    }
 <a href=#731 id=731 data-nosnippet>731</a>
 <a href=#732 id=732 data-nosnippet>732</a>    <span class="doccomment">/// The field rules other than the HSN/SAC shape, then the discount
-<a href=#733 id=733 data-nosnippet>733</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>check(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), LineItemError&gt; {
+<a href=#733 id=733 data-nosnippet>733</a>    </span><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::gst) <span class="kw">fn </span>check(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), LineItemError&gt; {
 <a href=#734 id=734 data-nosnippet>734</a>        <span class="self">self</span>.check_fields().and_then(|()| {
 <a href=#735 id=735 data-nosnippet>735</a>            <span class="self">self</span>.discount.as_ref().map_or(<span class="prelude-val">Ok</span>(()), |discount| {
 <a href=#736 id=736 data-nosnippet>736</a>                discount
@@ -1271,7 +1271,7 @@
 <a href=#1271 id=1271 data-nosnippet>1271</a>
 <a href=#1272 id=1272 data-nosnippet>1272</a><span class="doccomment">/// Check an invoice number against Rule 46: unique per financial year (not checked here), at
 <a href=#1273 id=1273 data-nosnippet>1273</a>/// most 16 characters, and only letters, digits, `-` and `/`
-<a href=#1274 id=1274 data-nosnippet>1274</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>validate_invoice_number(invoice_number: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;(), InvoiceError&gt; {
+<a href=#1274 id=1274 data-nosnippet>1274</a></span><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::gst) <span class="kw">fn </span>validate_invoice_number(invoice_number: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;(), InvoiceError&gt; {
 <a href=#1275 id=1275 data-nosnippet>1275</a>    invoice_number_error(invoice_number).map_or(<span class="prelude-val">Ok</span>(()), |reason| {
 <a href=#1276 id=1276 data-nosnippet>1276</a>        <span class="prelude-val">Err</span>(InvoiceError::InvalidInvoiceNumber {
 <a href=#1277 id=1277 data-nosnippet>1277</a>            value: invoice_number.to_string(),
@@ -1281,7 +1281,7 @@
 <a href=#1281 id=1281 data-nosnippet>1281</a>}
 <a href=#1282 id=1282 data-nosnippet>1282</a>
 <a href=#1283 id=1283 data-nosnippet>1283</a><span class="doccomment">/// The first Rule 46 check an invoice number fails, if any
-<a href=#1284 id=1284 data-nosnippet>1284</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>invoice_number_error(invoice_number: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;InvoiceNumberError&gt; {
+<a href=#1284 id=1284 data-nosnippet>1284</a></span><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::gst) <span class="kw">fn </span>invoice_number_error(invoice_number: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;InvoiceNumberError&gt; {
 <a href=#1285 id=1285 data-nosnippet>1285</a>    <span class="kw">if </span>invoice_number.is_empty() || invoice_number.len() &gt; INVOICE_NUMBER_MAX_LEN {
 <a href=#1286 id=1286 data-nosnippet>1286</a>        <span class="prelude-val">Some</span>(InvoiceNumberError::Length)
 <a href=#1287 id=1287 data-nosnippet>1287</a>    } <span class="kw">else if </span>!invoice_number

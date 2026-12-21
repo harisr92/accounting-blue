@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["PurchaseIssue"],"fn":["validate_gst_bill","validate_gst_purchase_debit_note"]};

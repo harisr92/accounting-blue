@@ -257,12 +257,18 @@
 <a href=#257 id=257 data-nosnippet>257</a>/// credit notes must be issued by 30 November 2025.
 <a href=#258 id=258 data-nosnippet>258</a></span><span class="attr">#[must_use]
 <a href=#259 id=259 data-nosnippet>259</a></span><span class="kw">pub fn </span>credit_note_deadline(invoice_date: NaiveDate) -&gt; NaiveDate {
-<a href=#260 id=260 data-nosnippet>260</a>    <span class="kw">let </span>year_ends_in = <span class="kw">if </span>invoice_date.month() &gt;= FINANCIAL_YEAR_START_MONTH {
-<a href=#261 id=261 data-nosnippet>261</a>        invoice_date.year() + <span class="number">1
-<a href=#262 id=262 data-nosnippet>262</a>    </span>} <span class="kw">else </span>{
-<a href=#263 id=263 data-nosnippet>263</a>        invoice_date.year()
-<a href=#264 id=264 data-nosnippet>264</a>    };
-<a href=#265 id=265 data-nosnippet>265</a>    <span class="kw">let </span>(month, day) = CREDIT_NOTE_DEADLINE;
-<a href=#266 id=266 data-nosnippet>266</a>    NaiveDate::from_ymd_opt(year_ends_in, month, day).unwrap_or(NaiveDate::MAX)
-<a href=#267 id=267 data-nosnippet>267</a>}
+<a href=#260 id=260 data-nosnippet>260</a>    november_after_year_of(invoice_date)
+<a href=#261 id=261 data-nosnippet>261</a>}
+<a href=#262 id=262 data-nosnippet>262</a>
+<a href=#263 id=263 data-nosnippet>263</a><span class="doccomment">/// 30 November after the end of the financial year `date` falls in: the last day for a credit
+<a href=#264 id=264 data-nosnippet>264</a>/// note (Section 34(2)) and for claiming input tax credit (Section 16(4))
+<a href=#265 id=265 data-nosnippet>265</a></span><span class="kw">pub</span>(<span class="kw">in </span><span class="kw">crate</span>::gst) <span class="kw">fn </span>november_after_year_of(date: NaiveDate) -&gt; NaiveDate {
+<a href=#266 id=266 data-nosnippet>266</a>    <span class="kw">let </span>year_ends_in = <span class="kw">if </span>date.month() &gt;= FINANCIAL_YEAR_START_MONTH {
+<a href=#267 id=267 data-nosnippet>267</a>        date.year() + <span class="number">1
+<a href=#268 id=268 data-nosnippet>268</a>    </span>} <span class="kw">else </span>{
+<a href=#269 id=269 data-nosnippet>269</a>        date.year()
+<a href=#270 id=270 data-nosnippet>270</a>    };
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="kw">let </span>(month, day) = CREDIT_NOTE_DEADLINE;
+<a href=#272 id=272 data-nosnippet>272</a>    NaiveDate::from_ymd_opt(year_ends_in, month, day).unwrap_or(NaiveDate::MAX)
+<a href=#273 id=273 data-nosnippet>273</a>}
 </code></pre></div></section></main></body></html>
