@@ -5,7 +5,7 @@
 ### Breaking
 - Changes made for the new purchase side:
   - `document::legs_to_entries` is generic over the new `Leg` trait, and its `account_for` may return any `Option<impl Into<String>>`. Calls with `PostingLeg` compile unchanged unless they name its type parameters.
-  - `document::PostingError` has the new variant `NoAccount`, and `DocumentError` the new variants `DebitExceedsBill`, `StatedTotalMismatch`, `DueBeforeDate`, `UnknownOrderLine` and `InvalidReceiptQuantity`, so exhaustive matches need new arms.
+  - `document::PostingError` has the new variant `NoAccount`, `DocumentError` the new variants `DebitExceedsBill`, `StatedTotalMismatch`, `DueBeforeDate`, `UnknownOrderLine` and `InvalidReceiptQuantity`, and `Error` the new variant `GstPurchase` (`india`), so exhaustive matches need new arms.
   - `DocumentError::NoteBeforeOriginal` now reads "note dated … is before the document it corrects, dated …", since debit notes raise it too.
 - GST documents know their seller's registration, so composition and unregistered sellers can issue bills of supply (Rule 49):
   - `GstInvoice::seller_gstin: Gstin` and `GstCreditNote::seller_gstin` are now `seller: SellerRegistration` (`Regular(Gstin)`, `Composition { gstin, rate }` or `Unregistered { state }`). `GstInvoice::new` takes `impl Into<SellerRegistration>`, so passing a `Gstin` still builds a regular taxpayer's invoice. JSON saved with `seller_gstin` still deserialises.
@@ -46,8 +46,16 @@
   - `DebitNote<R>` against a bill (not dated before it, not worth more than it, recording an `OriginalBill`), which posts the reverse.
   - `match_bill` compares a bill with its order, the goods accepted and the earlier bills, within a `MatchTolerance`, and reports every `MatchIssue`; pass `None` for the receipts to match services against the order alone. `order_progress` gives the quantity accepted and billed per order line, and `same_bill` finds a bill entered twice.
   - `purchase_legs` and `purchase_entries` post any `PurchasePosting`, including tax the buyer owes itself under a reverse charge.
+- GST purchases (`india` feature, `gst::purchases`):
+  - `GstBill` from a regular, composition or unregistered supplier, with `GstBillLine`s carrying an `ItcEligibility` (`Eligible`, `Blocked(BlockedCredit)`, `NotForBusiness`, `ExemptSupplies`). Tax that can't be claimed, including the CGST and SGST of a state the buyer isn't registered in, is posted to the cost. `gst_purchase_accounts` names the accounts.
+  - `GstPurchaseDebitNote`, the buyer's note against a bill, which records the supplier's own credit note with `with_supplier_credit_note`.
+  - Reverse charge: `GstBill::under_reverse_charge`, `with_gst_reverse_charge` for its accounts, and `SelfInvoice` for unregistered suppliers (Rule 47A).
+  - `itc_deadline` (Section 16(4)) and `unpaid_reversal` (Rule 37, 180 days), with `ItcAmount::reversal_entries` and `reclaim_entries`.
+  - `validate_gst_bill` and `validate_gst_purchase_debit_note`, reporting `PurchaseIssue`s.
+  - `GstPurchaseOrder`, a `PurchaseOrder` with GST lines, matched by the same `match_bill`.
+  - Not covered yet: GSTR-3B's purchase tables, GSTR-2B matching, imports, cess and TDS.
 - `patterns::create_supplier_payment` (Dr payable, Cr bank), and `document::{Leg, merge_entries}`.
-- `purchase` example.
+- `purchase` and `gst_purchase` examples.
 - Bills of supply from sellers who may not charge GST (`india` feature):
   - `SellerRegistration`, with `gstin()`, `state()`, `charges_tax()`, `composition_rate()` and `declaration()` (`COMPOSITION_DECLARATION`, Rule 5(1)(g), or `UNREGISTERED_DECLARATION`), and `CompositionRate` (`TraderOrManufacturer` 1%, `Restaurant` 5%, `Services` 6%; `TryFrom<&BigDecimal>` refuses other rates with `InvoiceError::InvalidCompositionRate`). Both are re-exported from `gst::invoice`, and `SellerRegistration` from the crate root too.
   - `GstInvoice::is_bill_of_supply` and `GstInvoice::composition_tax`: a composition seller's tax on its turnover, its rate of the taxable value after discounts, rounded to paise. `to_entries` posts it as Dr `composition_tax_expense` / Cr `composition_tax_payable` (memo `COMPOSITION_TAX_MEMO`); a credit note reverses it pro rata. An unregistered seller's bill posts only the receivable and revenue.

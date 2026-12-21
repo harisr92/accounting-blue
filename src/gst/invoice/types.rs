@@ -730,7 +730,7 @@ impl GstLineItem {
     }
 
     /// The field rules other than the HSN/SAC shape, then the discount
-    pub(super) fn check(&self) -> Result<(), LineItemError> {
+    pub(in crate::gst) fn check(&self) -> Result<(), LineItemError> {
         self.check_fields().and_then(|()| {
             self.discount.as_ref().map_or(Ok(()), |discount| {
                 discount
@@ -1271,7 +1271,7 @@ pub(crate) fn supply_kind_for(invoice: &GstInvoice, invoice_value: &BigDecimal) 
 
 /// Check an invoice number against Rule 46: unique per financial year (not checked here), at
 /// most 16 characters, and only letters, digits, `-` and `/`
-pub(super) fn validate_invoice_number(invoice_number: &str) -> Result<(), InvoiceError> {
+pub(in crate::gst) fn validate_invoice_number(invoice_number: &str) -> Result<(), InvoiceError> {
     invoice_number_error(invoice_number).map_or(Ok(()), |reason| {
         Err(InvoiceError::InvalidInvoiceNumber {
             value: invoice_number.to_string(),
@@ -1281,7 +1281,7 @@ pub(super) fn validate_invoice_number(invoice_number: &str) -> Result<(), Invoic
 }
 
 /// The first Rule 46 check an invoice number fails, if any
-pub(super) fn invoice_number_error(invoice_number: &str) -> Option<InvoiceNumberError> {
+pub(in crate::gst) fn invoice_number_error(invoice_number: &str) -> Option<InvoiceNumberError> {
     if invoice_number.is_empty() || invoice_number.len() > INVOICE_NUMBER_MAX_LEN {
         Some(InvoiceNumberError::Length)
     } else if !invoice_number

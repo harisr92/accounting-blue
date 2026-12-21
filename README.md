@@ -296,6 +296,9 @@ cargo run --example gstr1_export --features india
 # A VAT purchase from order to payment
 cargo run --example purchase
 
+# GST purchases: blocked credit, reverse charge and the unpaid-bill reversal
+cargo run --features india --example gst_purchase
+
 # A VAT invoice and a credit note, posted to the ledger
 cargo run --example invoice
 
@@ -349,6 +352,9 @@ With the `india` feature, the library supports Indian GST with:
 - **Discounts before tax**: a `Discount` (percentage or flat amount) on a line with `GstLineItem::with_discount`, and off the subtotal with `GstInvoice::with_discount`. The subtotal discount is shared across the lines by value, so each rate is taxed on its discounted share, and the PDF shows a discount column, the subtotal and the discount
 - **Exempt and non-GST supplies**: `GstLineItem::exempt` and `GstLineItem::non_gst` lines carry no GST, are reported in GSTR-1 Table 8, and an invoice of only such lines prints as a "Bill of Supply"
 - **Composition and unregistered sellers**: a `SellerRegistration::Composition { gstin, rate }` or `SellerRegistration::Unregistered { state }` seller issues a bill of supply (Rule 49): no line may carry a rate, the PDF prints no tax columns and puts the seller's declaration under the title, GSTR-1 and GSTR-3B leave it out, and a composition seller's tax on its turnover (`GstInvoice::composition_tax`, 1%, 5% or 6% by `CompositionRate`) posts as an expense and a payable through `InvoiceAccounts::with_composition_tax`
+- **Purchases**: a `GstBill` splits a supplier's tax by the supplier's state and the place of supply. Each line's `ItcEligibility` says whether the tax can be claimed; blocked credit (Section 17(5)) and another state's CGST and SGST go to the cost. `itc_deadline` gives the Section 16(4) date and `unpaid_reversal` the credit to reverse after 180 days (Rule 37)
+- **Reverse charge**: `GstBill::under_reverse_charge` posts the tax as owed by you, and `validate_gst_bill` asks for a `SelfInvoice` when the supplier is unregistered (Rule 47A, 30 days)
+- **Purchase returns**: a `GstPurchaseDebitNote` takes back part of a bill, and is flagged until the supplier's own credit note is recorded on it
 
 ```rust,ignore
 use accounting_core::gst::invoice::{GstInvoice, Recipient, StateCode, SupplyKind};

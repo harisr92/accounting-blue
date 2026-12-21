@@ -257,10 +257,16 @@ impl GstDocument for GstCreditNote {
 /// credit notes must be issued by 30 November 2025.
 #[must_use]
 pub fn credit_note_deadline(invoice_date: NaiveDate) -> NaiveDate {
-    let year_ends_in = if invoice_date.month() >= FINANCIAL_YEAR_START_MONTH {
-        invoice_date.year() + 1
+    november_after_year_of(invoice_date)
+}
+
+/// 30 November after the end of the financial year `date` falls in: the last day for a credit
+/// note (Section 34(2)) and for claiming input tax credit (Section 16(4))
+pub(in crate::gst) fn november_after_year_of(date: NaiveDate) -> NaiveDate {
+    let year_ends_in = if date.month() >= FINANCIAL_YEAR_START_MONTH {
+        date.year() + 1
     } else {
-        invoice_date.year()
+        date.year()
     };
     let (month, day) = CREDIT_NOTE_DEADLINE;
     NaiveDate::from_ymd_opt(year_ends_in, month, day).unwrap_or(NaiveDate::MAX)

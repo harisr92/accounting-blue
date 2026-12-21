@@ -375,21 +375,33 @@ fn line_items_present_rule(document: &dyn GstDocument, _as_of: NaiveDate) -> Vec
 
 /// The HSN/SAC shape rule [`GstLineItem::new`] applies to each line
 fn hsn_sac_shape_rule(document: &dyn GstDocument, _as_of: NaiveDate) -> Vec<ComplianceIssue> {
-    per_line(document, |line, item| {
-        (!is_valid_hsn_sac(&item.hsn_sac)).then(|| ComplianceIssue::InvalidHsnSac {
-            line,
-            code: item.hsn_sac.clone(),
-        })
+    per_line(document, hsn_sac_shape_issue)
+}
+
+/// The issue with an HSN/SAC code that is not 4, 6 or 8 digits
+pub(in crate::gst) fn hsn_sac_shape_issue(
+    line: usize,
+    item: &GstLineItem,
+) -> Option<ComplianceIssue> {
+    (!is_valid_hsn_sac(&item.hsn_sac)).then(|| ComplianceIssue::InvalidHsnSac {
+        line,
+        code: item.hsn_sac.clone(),
     })
 }
 
 /// The other construction rules for each line: description, quantity, price and rate
 fn line_fields_rule(document: &dyn GstDocument, _as_of: NaiveDate) -> Vec<ComplianceIssue> {
-    per_line(document, |line, item| {
-        item.check()
-            .err()
-            .map(|reason| ComplianceIssue::InvalidLineItem { line, reason })
-    })
+    per_line(document, line_fields_issue)
+}
+
+/// The first construction rule a line breaks
+pub(in crate::gst) fn line_fields_issue(
+    line: usize,
+    item: &GstLineItem,
+) -> Option<ComplianceIssue> {
+    item.check()
+        .err()
+        .map(|reason| ComplianceIssue::InvalidLineItem { line, reason })
 }
 
 /// The discount off the subtotal must fit it, as [`GstInvoice::with_discount`] requires
@@ -453,30 +465,41 @@ fn hsn_master_rule(document: &dyn GstDocument, master: &HsnMaster) -> Vec<Compli
     let schedule_applies =
         document.supply_date() >= master.effective_from() && !document.is_bill_of_supply();
     per_line(document, |line, item| {
-        if !is_valid_hsn_sac(&item.hsn_sac) {
-            return None;
-        }
-        let Some(entry) = master.lookup(&item.hsn_sac) else {
-            return master
-                .lists_every_code()
-                .then(|| ComplianceIssue::UnknownHsnSac {
-                    line,
-                    code: item.hsn_sac.clone(),
-                });
-        };
-        let default = entry.gst_rate.as_ref()?;
-        let compare_rate = schedule_applies
-            && item.treatment.is_taxable()
-            && entry.code == item.hsn_sac
-            && item.check_fields().is_ok();
-        (compare_rate && *default != item.gst_rate).then(|| {
-            ComplianceIssue::RateDiffersFromHsnDefault {
+        hsn_master_issue(line, item, master, schedule_applies)
+    })
+}
+
+/// The issue with a line whose code `master` doesn't know, or whose rate differs from its default
+/// when `schedule_applies`
+pub(in crate::gst) fn hsn_master_issue(
+    line: usize,
+    item: &GstLineItem,
+    master: &HsnMaster,
+    schedule_applies: bool,
+) -> Option<ComplianceIssue> {
+    if !is_valid_hsn_sac(&item.hsn_sac) {
+        return None;
+    }
+    let Some(entry) = master.lookup(&item.hsn_sac) else {
+        return master
+            .lists_every_code()
+            .then(|| ComplianceIssue::UnknownHsnSac {
                 line,
                 code: item.hsn_sac.clone(),
-                rate: item.gst_rate.clone(),
-                default: default.clone(),
-            }
-        })
+            });
+    };
+    let default = entry.gst_rate.as_ref()?;
+    let compare_rate = schedule_applies
+        && item.treatment.is_taxable()
+        && entry.code == item.hsn_sac
+        && item.check_fields().is_ok();
+    (compare_rate && *default != item.gst_rate).then(|| {
+        ComplianceIssue::RateDiffersFromHsnDefault {
+            line,
+            code: item.hsn_sac.clone(),
+            rate: item.gst_rate.clone(),
+            default: default.clone(),
+        }
     })
 }
 

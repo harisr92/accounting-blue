@@ -20,7 +20,7 @@
 //!
 //! | Feature | Adds |
 //! |---------|------|
-//! | `india` | Indian GST on top of the invoicing core: rates and CGST/SGST/IGST maths (`gst::tax`), GSTIN, HSN/SAC master data, GST invoices and credit notes (`gst::invoice`), GSTR-1 and GSTR-3B returns with portal JSON export (`gst::returns`), and Indian amount formatting (`utils::formatting`) |
+//! | `india` | Indian GST on top of the invoicing core: rates and CGST/SGST/IGST maths (`gst::tax`), GSTIN, HSN/SAC master data, GST invoices and credit notes (`gst::invoice`), suppliers' GST bills, input tax credit and reverse charge (`gst::purchases`), GSTR-1 and GSTR-3B returns with portal JSON export (`gst::returns`), and Indian amount formatting (`utils::formatting`) |
 //! | `hsn-catalog` | The GST portal's whole HSN/SAC list with descriptions in [`HsnMaster::global`] (about 1.8 MB in the binary); turns on `india` |
 //! | `pdf` | Renders GST invoices to PDF; turns on `india` |
 //!
@@ -268,6 +268,7 @@
 //! - `purchase.rs` - An order, a part delivery, the matched bill, a return and the payment
 //! - `gst_calculations.rs` - CGST/SGST/IGST maths (needs the `india` feature)
 //! - `gst_invoice.rs` - GSTIN validation, HSN/SAC rate lookup and B2B GST invoices (needs `india`)
+//! - `gst_purchase.rs` - Blocked credit, reverse charge and the unpaid-bill reversal (needs `india`)
 //! - `gstr1_export.rs` - Aggregating a month of invoices into GSTR-1 and GSTR-3B and exporting
 //!   both as portal JSON (needs `india`)
 //! - `gst_invoice_pdf.rs` - Rendering a GST invoice to PDF (needs the `pdf` feature)
@@ -311,6 +312,12 @@ pub use gst::invoice::{
 };
 #[cfg(feature = "pdf")]
 pub use gst::invoice::{PdfError, PdfFont, PdfOptions};
+#[cfg(feature = "india")]
+pub use gst::purchases::{
+    validate_gst_bill, validate_gst_purchase_debit_note, GstBill, GstBillLine,
+    GstPurchaseDebitNote, GstPurchaseDocument, GstPurchaseError, GstPurchaseOrder, ItcEligibility,
+    PurchaseIssue, SelfInvoice,
+};
 #[cfg(feature = "india")]
 pub use gst::returns::{Gstr1Error, Gstr1Return, Gstr3bOutward, ReturnPeriod};
 #[cfg(feature = "india")]
