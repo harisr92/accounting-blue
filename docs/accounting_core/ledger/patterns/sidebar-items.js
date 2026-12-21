@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["create_asset_purchase","create_bill_payment_with_tax","create_expense_payment","create_invoice_with_tax","create_loan_received","create_owner_investment","create_sales_transaction"],"struct":["BillPaymentWithTaxParams","InvoiceWithTaxParams"]};
+window.SIDEBAR_ITEMS = {"fn":["create_asset_purchase","create_bill_payment_with_tax","create_expense_payment","create_invoice_with_tax","create_loan_received","create_owner_investment","create_sales_transaction","create_supplier_payment"],"struct":["BillPaymentWithTaxParams","InvoiceWithTaxParams"]};

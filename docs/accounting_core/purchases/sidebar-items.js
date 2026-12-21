@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"mod":["bill","debit_note","line","matching","order","posting","receipt"]};
