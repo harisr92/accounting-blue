@@ -86,6 +86,10 @@ name = "invoice"
 path = "examples/invoice.rs"
 
 [[example]]
+name = "purchase"
+path = "examples/purchase.rs"
+
+[[example]]
 name = "reconciliation"
 path = "examples/reconciliation.rs"
 

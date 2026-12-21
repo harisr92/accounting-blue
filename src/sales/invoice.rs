@@ -10,6 +10,7 @@ use crate::document::line::LineItem;
 use crate::document::posting::PostingLeg;
 use crate::document::pricing::Document;
 use crate::document::tax::{TaxError, TaxRegime};
+use crate::document::validation::check_document;
 use crate::sales::posting::{sales_entries, SalesAccounts};
 use crate::types::Entry;
 use chrono::NaiveDate;
@@ -168,17 +169,5 @@ impl<R: TaxRegime<Error = TaxError> + Clone> Document for Invoice<R> {
 
     fn regime(&self) -> R {
         self.regime.clone()
-    }
-}
-
-/// `number` trimmed, if it is not blank and `lines` is not empty
-pub(super) fn check_document(number: String, lines: &[LineItem]) -> Result<String, DocumentError> {
-    let number = number.trim().to_string();
-    if number.is_empty() {
-        Err(DocumentError::EmptyNumber)
-    } else if lines.is_empty() {
-        Err(DocumentError::NoLines)
-    } else {
-        Ok(number)
     }
 }

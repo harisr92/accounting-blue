@@ -8,6 +8,8 @@
 //! - **Double-entry bookkeeping**: Complete transaction validation and balance tracking
 //! - **Invoicing**: Invoices, credit notes and discounts under a pluggable tax regime (none, a flat
 //!   VAT or sales tax, or your own), posted to the ledger
+//! - **Purchasing**: Purchase orders, goods receipts, suppliers' bills matched to both, and debit
+//!   notes, posted to the ledger
 //! - **Account management**: Support for Assets, Liabilities, Equity, Income, and Expense accounts
 //! - **Paginated responses**: Efficient pagination for large datasets with comprehensive metadata
 //! - **Financial reporting**: Balance sheets, income statements, and trial balance generation
@@ -187,6 +189,30 @@
 //! # }
 //! ```
 //!
+//! ## Purchases
+//!
+//! [`purchases`] is the other side of trade. A [`Bill`] debits each line's cost and the input
+//! tax and credits the payable; [`match_bill`] checks it against its [`PurchaseOrder`] and
+//! [`GoodsReceipt`]s first, and a [`DebitNote`] takes part of it back.
+//!
+//! ```rust
+//! use accounting_core::{Bill, FlatRate, LineItem, PurchaseAccounts};
+//! use bigdecimal::BigDecimal;
+//! use chrono::NaiveDate;
+//!
+//! # fn main() -> Result<(), accounting_core::Error> {
+//! let paper = LineItem::new("Paper", BigDecimal::from(10), BigDecimal::from(10),
+//!     BigDecimal::from(20))?;
+//! let bill = Bill::new("S-104", NaiveDate::from_ymd_opt(2025, 3, 1).unwrap(), "Paper Co",
+//!     vec![paper.into()], FlatRate::new("VAT"))?;
+//!
+//! let accounts = PurchaseAccounts::new("2000", "6500").with_input_tax("VAT", "1400");
+//! let entries = bill.to_entries(&accounts)?; // Cr 2000 120, Dr 6500 100, Dr 1400 20
+//! assert_eq!(entries.len(), 3);
+//! # Ok(())
+//! # }
+//! ```
+//!
 //! ## Reconciliation
 //!
 //! [`reconciliation::ReconciliationEngine`] matches ledger records against bank statements and
@@ -239,6 +265,7 @@
 //! - `web_integration.rs` - Web framework integration examples
 //! - `reconciliation.rs` - Reconciling a ledger account against a bank statement
 //! - `invoice.rs` - A VAT invoice and a credit note, posted to the ledger
+//! - `purchase.rs` - An order, a part delivery, the matched bill, a return and the payment
 //! - `gst_calculations.rs` - CGST/SGST/IGST maths (needs the `india` feature)
 //! - `gst_invoice.rs` - GSTIN validation, HSN/SAC rate lookup and B2B GST invoices (needs `india`)
 //! - `gstr1_export.rs` - Aggregating a month of invoices into GSTR-1 and GSTR-3B and exporting
@@ -259,6 +286,7 @@ pub mod error;
 pub mod gst;
 pub mod ledger;
 pub mod money;
+pub mod purchases;
 pub mod reconciliation;
 pub mod reports;
 pub mod sales;
@@ -267,8 +295,8 @@ pub mod types;
 pub mod utils;
 
 pub use document::{
-    apportion, Discount, DiscountError, Document, DocumentError, DocumentLine, FlatRate, LineItem,
-    NoTax, PostingLeg, TaxBreakdown, TaxComponent, TaxRegime,
+    apportion, Discount, DiscountError, Document, DocumentError, DocumentLine, FlatRate, Leg,
+    LineItem, NoTax, PostingLeg, TaxBreakdown, TaxComponent, TaxRegime,
 };
 pub use error::{BoxError, Error, FieldError, LedgerError, LedgerResult, PaginationError, Result};
 #[cfg(feature = "india")]
@@ -290,6 +318,10 @@ pub use gst::tax::{GstCalculation, GstCalculator, GstCategory, GstError, GstRate
 pub use ledger::{
     patterns, BillPaymentWithTaxParams, InvoiceWithTaxParams, Ledger, TransactionBuilder,
     STANDARD_CHART,
+};
+pub use purchases::{
+    match_bill, order_progress, Bill, DebitNote, GoodsReceipt, MatchIssue, MatchTolerance,
+    PurchaseAccounts, PurchaseLeg, PurchaseLine, PurchaseOrder, ReceiptLine,
 };
 pub use reports::{
     BalanceSheet, CashFlowItem, CashFlowStatement, IncomeStatement, LedgerIntegrityReport,

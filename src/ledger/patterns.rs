@@ -104,6 +104,26 @@ pub fn create_expense_payment(
     transfer(id, date, description, debit, credit, amount)
 }
 
+/// Create a payment to a supplier (debit accounts payable, credit bank)
+///
+/// It settles what a [`purchases::Bill`](crate::purchases::Bill) posted to the payable.
+///
+/// # Errors
+///
+/// Any double-entry rule from [`Transaction::validate`], e.g. a non-positive amount.
+pub fn create_supplier_payment(
+    id: impl Into<String>,
+    date: NaiveDate,
+    description: impl Into<String>,
+    payable_account_id: impl Into<String>,
+    bank_account_id: impl Into<String>,
+    amount: BigDecimal,
+) -> LedgerResult<Transaction> {
+    let debit = Leg::with_memo(payable_account_id, "Payable settled");
+    let credit = Leg::with_memo(bank_account_id, "Paid to supplier");
+    transfer(id, date, description, debit, credit, amount)
+}
+
 /// Create a sales transaction (debit cash/receivables, credit revenue)
 ///
 /// # Errors
@@ -208,6 +228,11 @@ pub fn create_invoice_with_tax(params: InvoiceWithTaxParams) -> LedgerResult<Tra
 }
 
 /// Create a bill payment with tax (debit expense and tax recoverable, credit the total)
+///
+/// Use this for a small expense paid at once, when the tax is already worked out. To record what a
+/// supplier billed, with several lines, a due date or a later return, build a
+/// [`purchases::Bill`](crate::purchases::Bill) and post it with
+/// [`Bill::to_entries`](crate::purchases::Bill::to_entries).
 ///
 /// # Errors
 ///

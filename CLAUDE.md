@@ -14,6 +14,7 @@ Rust library for double-entry bookkeeping, financial reports and bank/gateway re
 | `src/money.rs` | Money rounding and percentages: the crate's one rounding rule |
 | `src/document/` | What every trade document shares: lines, the `Document` trait and pricing engine, discounts, tax regimes (`NoTax`, `FlatRate`), posting legs and shared validation |
 | `src/sales/` | Sales documents: `Invoice`, `CreditNote`, and posting them through `SalesAccounts` (receivable, revenue, output tax) |
+| `src/purchases/` | Purchase documents: `PurchaseOrder`, `GoodsReceipt`, `Bill`, `DebitNote`; matching a bill to its order and receipts; posting bills and debit notes through `PurchaseAccounts` (payable, cost, input tax) |
 | `src/gst/` | Indian GST, behind the `india` feature: `tax`, `invoice` and `returns` below |
 | `src/gst/tax/gst.rs` | GST rates and calculations, and `GstRegime`, the GST `TaxRegime` |
 | `src/gst/invoice/` | GSTIN, GST invoices and credit notes built on `document` and `sales`, HSN/SAC master data, the pure print model, and the PDF renderer behind the `pdf` feature (implies `india`) |
@@ -65,7 +66,8 @@ Exception: under GST (Section 34(3) of the CGST Act) a seller issues a debit not
 | Discount amounts and sharing an invoice discount across lines | `document::discount` |
 | Pricing lines and documents | `DocumentLine` (`document::line`), `Document` and `price_lines` (`document::pricing`) |
 | Tax on a line | a `TaxRegime` impl: `NoTax`, `FlatRate`, `GstRegime` |
-| Turning legs into journal entries | `document::posting::legs_to_entries`; sales legs and accounts: `sales::posting` |
+| Turning legs into journal entries | `document::posting::legs_to_entries` over any `Leg`, and `merge_entries`; sales legs and accounts: `sales::posting`; purchase legs, reverse charge and round-off: `purchases::posting` |
+| Matching a bill to its order and receipts | `purchases::matching` |
 | Printing amounts (Indian grouping, amount in words) | `utils::formatting` |
 
 If you are about to copy a block, extract it into its home instead.
@@ -141,7 +143,7 @@ cargo test --features hsn-catalog  # adds the full HSN/SAC list's tests
 cargo test --all-features        # adds the `pdf` renderer's tests
 cargo doc --no-deps
 cargo doc --no-deps --all-features
-for ex in basic_ledger invoice reconciliation pagination_demo api_pagination_patterns web_integration; do
+for ex in basic_ledger invoice purchase reconciliation pagination_demo api_pagination_patterns web_integration; do
   cargo run -q --example "$ex" > /dev/null || echo "FAILED: $ex"
 done
 for ex in gst_calculations gst_invoice gstr1_export; do
@@ -150,4 +152,4 @@ done
 cargo run -q --features pdf --example gst_invoice_pdf > /dev/null || echo "FAILED: gst_invoice_pdf"
 ```
 
-Core code (`ledger`, `reports`, `reconciliation`, `document`, `sales`, `money`, `types`, `traits`, `utils` outside `formatting`) must never depend on `gst`. New tax systems go in as a `TaxRegime`, not as branches in `document` or `sales`. Indian code may depend on the core. Gate any new Indian-only module, re-export, error variant or test file with `#[cfg(feature = "india")]`. Tests that need the portal's whole HSN/SAC list (codes outside `hsn_master.json`, search, descriptions) take `#[cfg(feature = "hsn-catalog")]`, so `india` alone still passes.
+Core code (`ledger`, `reports`, `reconciliation`, `document`, `sales`, `purchases`, `money`, `types`, `traits`, `utils` outside `formatting`) must never depend on `gst`. New tax systems go in as a `TaxRegime`, not as branches in `document` or `sales`. Indian code may depend on the core. Gate any new Indian-only module, re-export, error variant or test file with `#[cfg(feature = "india")]`. Tests that need the portal's whole HSN/SAC list (codes outside `hsn_master.json`, search, descriptions) take `#[cfg(feature = "hsn-catalog")]`, so `india` alone still passes.
